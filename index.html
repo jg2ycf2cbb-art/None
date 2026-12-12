@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#090b10">
+  <title>Kayıp / Kazanç Takip</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --surface: #11151f;
+      --surface-2: #171c29;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f6fb;
+      --muted: #8b95a8;
+      --green: #16a34a;
+      --green-soft: rgba(22, 163, 74, 0.14);
+      --green-border: rgba(34, 197, 94, 0.35);
+      --green-text: #4ade80;
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.14);
+      --red-border: rgba(239, 68, 68, 0.35);
+      --red-text: #f87171;
+      --accent: #3b82f6;
+      --amber: #f59e0b;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: env(safe-area-inset-top, 12px) 14px calc(env(safe-area-inset-bottom, 20px) + 32px);
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.4;
+    }
+
+    .app { max-width: 720px; margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 12px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .sync-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      flex-shrink: 0;
+    }
+    .status-dot.online { background: var(--green-text); box-shadow: 0 0 8px var(--green-text); }
+    .status-dot.error { background: var(--red-text); }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .operator-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .operator-box label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .operator-box input {
+      width: 90px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .total-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      margin-bottom: 14px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .total-banner.pos { background: var(--green-soft); border-color: var(--green-border); }
+    .total-banner.neg { background: var(--red-soft); border-color: var(--red-border); }
+
+    .total-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .total-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .total-value {
+      font-size: 24px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .pos-text { color: var(--green-text); }
+    .neg-text { color: var(--red-text); }
+    .neutral-text { color: var(--text); }
+
+    .add-main-card { display: flex; gap: 8px; margin-bottom: 16px; }
+    input, button { font-family: inherit; }
+
+    .field-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    .field-input:focus { border-color: var(--accent); }
+
+    .btn {
+      border: none;
+      border-radius: 11px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 11px;
+    }
+    .btn-danger-ghost {
+      background: rgba(220, 38, 38, 0.12);
+      color: var(--red-text);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+
+    .main-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .main-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .main-title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .main-title { font-size: 17px; font-weight: 800; margin: 0; }
+    .badge-net {
+      font-size: 13px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+    .badge-net.pos { background: var(--green-soft); color: var(--green-text); border: 1px solid var(--green-border); }
+    .badge-net.neg { background: var(--red-soft); color: var(--red-text); border: 1px solid var(--red-border); }
+    .badge-net.neutral { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+
+    .add-sub-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .sub-list { display: flex; flex-direction: column; gap: 10px; }
+    .sub-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .sub-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .sub-name { font-size: 15px; font-weight: 800; letter-spacing: 0.02em; }
+    .sub-net { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .metric-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .metric-label { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+    .metric-val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .action-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .amount-input {
+      width: 115px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+    .amount-input:focus { border-color: var(--accent); }
+    .btn-gain-add { background: var(--green); color: #fff; padding: 8px 10px; font-size: 12px; }
+    .btn-gain-sub { background: var(--green-soft); color: var(--green-text); border: 1px solid var(--green-border); padding: 8px 10px; font-size: 12px; }
+    .btn-loss-add { background: var(--red); color: #fff; padding: 8px 10px; font-size: 12px; }
+    .btn-loss-sub { background: var(--red-soft); color: var(--red-text); border: 1px solid var(--red-border); padding: 8px 10px; font-size: 12px; }
+
+    .sub-meta {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 16px;
+      font-size: 13px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .modal-head h3 { margin: 0; font-size: 16px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    .form-group input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      outline: none;
+    }
+    .hint-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .modal-footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+    @media (max-width: 480px) {
+      .metrics-grid { grid-template-columns: 1fr; }
+      .amount-input { width: 100%; }
+      .action-bar .btn { flex: 1 1 calc(50% - 4px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="title-group">
+        <h1>Kayıp / Kazanç Takip</h1>
+        <div class="sync-row">
+          <span id="statusDot" class="status-dot"></span>
+          <span id="syncStatus">Yerel mod • Bulut senkronizasyon ayarlanmadı</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="operator-box">
+          <label for="operatorInput">İŞLEM:</label>
+          <input id="operatorInput" type="text" value="Vardiya 1" maxlength="20">
+        </div>
+        <button id="openCloudModalBtn" class="btn btn-ghost">☁️ Bulut / Yedek</button>
+      </div>
+    </div>
+
+    <div id="grandTotalBanner" class="total-banner neutral">
+      <div>
+        <div class="total-label">GENEL NET SONUÇ</div>
+        <div id="grandBreakdown" class="total-sub">Toplam Kazanç: 0,00 • Toplam Kayıp: 0,00</div>
+      </div>
+      <div id="grandTotalValue" class="total-value neutral-text">0,00</div>
+    </div>
+
+    <div class="add-main-card">
+      <input id="newMainInput" class="field-input" type="text" placeholder="Yeni ana başlık yaz (ör. Gece Vardiyası, Ali)...">
+      <button id="addMainBtn" class="btn btn-primary">+ Ana Başlık</button>
+    </div>
+
+    <div id="sectionsContainer"></div>
+  </div>
+
+  <div id="cloudModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Bulut Senkronizasyon &amp; Veri Koruma</h3>
+        <button id="closeCloudModalBtn" class="btn btn-ghost">✕</button>
+      </div>
+      <div class="hint-box">
+        İki iPhone arasında anlık veri paylaşımı için ücretsiz bir <strong>Firebase Realtime Database</strong> oluşturup <strong>Database URL</strong> ve aynı <strong>Ortak Oda Kodu / PIN</strong> bilgisini her iki telefona da girin.
+      </div>
+      <div class="form-group">
+        <label for="fbUrlInput">Firebase Realtime Database URL</label>
+        <input id="fbUrlInput" type="url" placeholder="https://proje-adi-default-rtdb.firebaseio.com">
+      </div>
+      <div class="form-group">
+        <label for="roomCodeInput">Ortak Oda Kodu / Güvenlik Anahtarı (İki telefonda aynı olmalı)</label>
+        <input id="roomCodeInput" type="text" placeholder="ör. vardiya-ekip-2026">
+      </div>
+      <div class="modal-footer">
+        <button id="saveCloudBtn" class="btn btn-primary" style="flex:1;">Bulut Bağlantısını Kaydet</button>
+        <button id="disconnectCloudBtn" class="btn btn-danger-ghost">Bağlantıyı Kes</button>
+      </div>
+      <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+      <div class="form-group">
+        <label>Acil Durum Yedekleme (Dosya İndir / Geri Yükle)</label>
+        <div class="modal-footer" style="margin-top:6px;">
+          <button id="exportJsonBtn" class="btn btn-ghost" style="flex:1;">⬇️ Yedeği İndir (.json)</button>
+          <label class="btn btn-ghost" style="flex:1; cursor:pointer;">
+            ⬆️ Yedek Yükle
+            <input id="importJsonInput" type="file" accept=".json,application/json" style="display:none;">
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import { getDatabase, ref, onValue, set, get } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+    const STORAGE_KEY = 'kk_takip_state_v2';
+    const CLOUD_CFG_KEY = 'kk_takip_cloud_cfg_v1';
+    const defaultState = {
+      operator: 'Vardiya 1',
+      updatedAt: Date.now(),
+      sections: [{
+        id: 'sec-1',
+        title: 'GENEL TAKİP',
+        subs: [
+          { id: 'sub-1', name: 'MERİT', gain: 0, loss: 0, lastBy: '-', lastAt: '-' },
+          { id: 'sub-2', name: 'KİNG', gain: 0, loss: 0, lastBy: '-', lastAt: '-' },
+          { id: 'sub-3', name: 'MADRİD', gain: 0, loss: 0, lastBy: '-', lastAt: '-' }
+        ]
+      }]
+    };
+
+    let state = loadLocalState();
+    let cloudCfg = loadCloudConfig();
+    let fbApp = null;
+    let fbDb = null;
+    let unsubscribeCloud = null;
+    let isApplyingRemote = false;
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.sections)) return structuredClone(defaultState);
+        return parsed;
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function loadCloudConfig() {
+      try { return JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || 'null'); }
+      catch { return null; }
+    }
+
+    function setStatus(mode, text) {
+      const dot = document.getElementById('statusDot');
+      const label = document.getElementById('syncStatus');
+      dot.className = 'status-dot' + (mode === 'online' ? ' online' : mode === 'error' ? ' error' : '');
+      label.textContent = text;
+    }
+
+    function sanitizeRoomKey(raw) {
+      return String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    }
+
+    function formatMoney(val) {
+      return (Number(val) || 0).toLocaleString('tr-TR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function formatSignedMoney(val) {
+      const num = Number(val) || 0;
+      const formatted = formatMoney(Math.abs(num));
+      if (num > 0) return '+' + formatted;
+      if (num < 0) return '-' + formatted;
+      return formatted;
+    }
+
+    function parseAmount(raw) {
+      if (!raw) return NaN;
+      const cleaned = String(raw).trim().replace(/\s+/g, '').replace(',', '.');
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) && num > 0 ? Math.round(num * 100) / 100 : NaN;
+    }
+
+    function nowStamp() {
+      const d = new Date();
+      return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) +
+        ' • ' + d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function initCloudSync() {
+      if (unsubscribeCloud) { unsubscribeCloud(); unsubscribeCloud = null; }
+      if (fbApp) {
+        try { await deleteApp(fbApp); } catch {}
+        fbApp = null;
+        fbDb = null;
+      }
+      if (!cloudCfg || !cloudCfg.databaseURL || !cloudCfg.roomCode) {
+        setStatus('local', 'Yerel mod • Bulut senkronizasyon ayarlanmadı');
+        return;
+      }
+
+      const cleanRoom = sanitizeRoomKey(cloudCfg.roomCode);
+      if (!cleanRoom) { setStatus('error', 'Geçersiz oda kodu'); return; }
+
+      try {
+        setStatus('local', 'Bulut veritabanına bağlanılıyor...');
+        fbApp = initializeApp({ databaseURL: cloudCfg.databaseURL.trim() }, 'kk-sync-' + Date.now());
+        fbDb = getDatabase(fbApp);
+        const roomRef = ref(fbDb, `rooms/${cleanRoom}/state`);
+        const initialSnap = await get(roomRef);
+        if (!initialSnap.exists()) await set(roomRef, { sections: state.sections, updatedAt: Date.now() });
+
+        unsubscribeCloud = onValue(roomRef, (snapshot) => {
+          setStatus('online', `Canlı Bulut Senkronizasyonu Aktif • Oda: ${cleanRoom}`);
+          const remoteData = snapshot.val();
+          if (!remoteData || !Array.isArray(remoteData.sections)) return;
+          isApplyingRemote = true;
+          state.sections = remoteData.sections;
+          state.updatedAt = remoteData.updatedAt || Date.now();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          render();
+          isApplyingRemote = false;
+        }, (err) => {
+          console.error(err);
+          setStatus('error', 'Bulut bağlantı hatası • URL ve izinleri kontrol et');
+        });
+      } catch (err) {
+        console.error(err);
+        setStatus('error', 'Firebase bağlantısı başlatılamadı');
+      }
+    }
+
+    async function persistState() {
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (fbDb && cloudCfg?.roomCode && !isApplyingRemote) {
+        const cleanRoom = sanitizeRoomKey(cloudCfg.roomCode);
+        try {
+          await set(ref(fbDb, `rooms/${cleanRoom}/state`), {
+            sections: state.sections,
+            updatedAt: state.updatedAt
+          });
+        } catch (err) {
+          console.error(err);
+          setStatus('error', 'Buluta yazılamadı • Bağlantıyı kontrol et');
+        }
+      }
+    }
+
+    function render() {
+      const operatorInput = document.getElementById('operatorInput');
+      if (document.activeElement !== operatorInput) operatorInput.value = state.operator || 'Vardiya 1';
+
+      let grandGain = 0;
+      let grandLoss = 0;
+      state.sections.forEach(sec => (sec.subs || []).forEach(sub => {
+        grandGain += Number(sub.gain) || 0;
+        grandLoss += Number(sub.loss) || 0;
+      }));
+
+      const grandNet = Math.round((grandGain - grandLoss) * 100) / 100;
+      const banner = document.getElementById('grandTotalBanner');
+      const totalValEl = document.getElementById('grandTotalValue');
+      const breakdownEl = document.getElementById('grandBreakdown');
+      banner.className = 'total-banner ' + (grandNet > 0 ? 'pos' : grandNet < 0 ? 'neg' : 'neutral');
+      totalValEl.className = 'total-value ' + (grandNet > 0 ? 'pos-text' : grandNet < 0 ? 'neg-text' : 'neutral-text');
+      totalValEl.textContent = formatSignedMoney(grandNet);
+      breakdownEl.textContent = `Toplam Kazanç: ${formatMoney(grandGain)} • Toplam Kayıp: ${formatMoney(grandLoss)}`;
+
+      const container = document.getElementById('sectionsContainer');
+      if (!state.sections.length) {
+        container.innerHTML = `<div class="empty-state">Henüz ana başlık yok. Yukarıdan yeni bir başlık ekleyerek başlayabilirsiniz.</div>`;
+        return;
+      }
+
+      container.innerHTML = state.sections.map(sec => {
+        const subs = Array.isArray(sec.subs) ? sec.subs : [];
+        let secGain = 0, secLoss = 0;
+        subs.forEach(s => {
+          secGain += Number(s.gain) || 0;
+          secLoss += Number(s.loss) || 0;
+        });
+        const secNet = Math.round((secGain - secLoss) * 100) / 100;
+        const secNetClass = secNet > 0 ? 'pos' : secNet < 0 ? 'neg' : 'neutral';
+
+        const subsHtml = subs.length ? subs.map(sub => {
+          const g = Number(sub.gain) || 0;
+          const l = Number(sub.loss) || 0;
+          const net = Math.round((g - l) * 100) / 100;
+          const netTextClass = net > 0 ? 'pos-text' : net < 0 ? 'neg-text' : 'neutral-text';
+          return `
+            <div class="sub-card" data-sec="${escapeHtml(sec.id)}" data-sub="${escapeHtml(sub.id)}">
+              <div class="sub-top">
+                <div class="sub-name">${escapeHtml(sub.name)}</div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="sub-net ${netTextClass}">Net: ${formatSignedMoney(net)}</span>
+                  <button class="btn btn-danger-ghost" data-action="delete-sub" title="Alt başlığı sil">Sil</button>
+                </div>
+              </div>
+              <div class="metrics-grid">
+                <div class="metric-box"><div class="metric-label">Kazanç</div><div class="metric-val pos-text">${formatMoney(g)}</div></div>
+                <div class="metric-box"><div class="metric-label">Kayıp</div><div class="metric-val neg-text">${formatMoney(l)}</div></div>
+                <div class="metric-box"><div class="metric-label">Durum</div><div class="metric-val ${netTextClass}">${formatSignedMoney(net)}</div></div>
+              </div>
+              <div class="action-bar">
+                <input class="amount-input" type="text" inputmode="decimal" placeholder="Tutar (ör. 500)">
+                <button class="btn btn-gain-add" data-action="gain-add">+ Kazanç</button>
+                <button class="btn btn-gain-sub" data-action="gain-sub">- Kazanç</button>
+                <button class="btn btn-loss-add" data-action="loss-add">+ Kayıp</button>
+                <button class="btn btn-loss-sub" data-action="loss-sub">- Kayıp</button>
+              </div>
+              <div class="sub-meta">
+                <span>Son işlem: <strong>${escapeHtml(sub.lastBy || '-')}</strong></span>
+                <span>${escapeHtml(sub.lastAt || '-')}</span>
+              </div>
+            </div>`;
+        }).join('') : `<div class="empty-state" style="padding:16px;">Bu başlık altında henüz kalem yok.</div>`;
+
+        return `
+          <section class="main-section" data-sec="${escapeHtml(sec.id)}">
+            <div class="main-header">
+              <div class="main-title-wrap">
+                <h2 class="main-title">${escapeHtml(sec.title)}</h2>
+                <span class="badge-net ${secNetClass}">Net: ${formatSignedMoney(secNet)}</span>
+              </div>
+              <button class="btn btn-danger-ghost" data-action="delete-sec">Başlığı Sil</button>
+            </div>
+            <div class="add-sub-row">
+              <input class="field-input sub-name-input" type="text" placeholder="Alt kalem ekle (ör. Kasa, Masa 1)...">
+              <button class="btn btn-ghost" data-action="add-sub">+ Ekle</button>
+            </div>
+            <div class="sub-list">${subsHtml}</div>
+          </section>`;
+      }).join('');
+    }
+
+    document.getElementById('operatorInput').addEventListener('input', (e) => {
+      state.operator = e.target.value.trim() || 'Vardiya 1';
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    });
+
+    function handleAddMain() {
+      const input = document.getElementById('newMainInput');
+      const title = input.value.trim().toLocaleUpperCase('tr-TR');
+      if (!title) return;
+      state.sections.push({ id: 'sec-' + Date.now(), title, subs: [] });
+      input.value = '';
+      render();
+      persistState();
+    }
+    document.getElementById('addMainBtn').addEventListener('click', handleAddMain);
+    document.getElementById('newMainInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleAddMain();
+    });
+
+    document.getElementById('sectionsContainer').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const secEl = btn.closest('.main-section');
+      const sec = state.sections.find(s => s.id === secEl?.dataset.sec);
+      if (!sec) return;
+
+      if (action === 'delete-sec') {
+        if (!confirm(`"${sec.title}" ana başlığını ve içindeki tüm kayıtları silmek istediğinize emin misiniz?`)) return;
+        state.sections = state.sections.filter(s => s.id !== secEl.dataset.sec);
+        render();
+        persistState();
+        return;
+      }
+
+      if (action === 'add-sub') {
+        const subInput = secEl.querySelector('.sub-name-input');
+        const name = subInput.value.trim().toLocaleUpperCase('tr-TR');
+        if (!name) return;
+        if (!Array.isArray(sec.subs)) sec.subs = [];
+        sec.subs.push({
+          id: 'sub-' + Date.now(), name, gain: 0, loss: 0,
+          lastBy: state.operator || 'Vardiya 1', lastAt: nowStamp()
+        });
+        subInput.value = '';
+        render();
+        persistState();
+        return;
+      }
+
+      const subEl = btn.closest('.sub-card');
+      const sub = (sec.subs || []).find(item => item.id === subEl?.dataset.sub);
+      if (!sub) return;
+
+      if (action === 'delete-sub') {
+        if (!confirm(`"${sub.name}" kalemini silmek istediğinize emin misiniz?`)) return;
+        sec.subs = sec.subs.filter(item => item.id !== subEl.dataset.sub);
+        render();
+        persistState();
+        return;
+      }
+
+      const amtInput = subEl.querySelector('.amount-input');
+      const amount = parseAmount(amtInput.value);
+      if (Number.isNaN(amount)) { amtInput.focus(); return; }
+
+      if (action === 'gain-add') sub.gain = Math.round(((Number(sub.gain) || 0) + amount) * 100) / 100;
+      else if (action === 'gain-sub') sub.gain = Math.max(0, Math.round(((Number(sub.gain) || 0) - amount) * 100) / 100);
+      else if (action === 'loss-add') sub.loss = Math.round(((Number(sub.loss) || 0) + amount) * 100) / 100;
+      else if (action === 'loss-sub') sub.loss = Math.max(0, Math.round(((Number(sub.loss) || 0) - amount) * 100) / 100);
+
+      sub.lastBy = state.operator || 'Vardiya 1';
+      sub.lastAt = nowStamp();
+      amtInput.value = '';
+      render();
+      persistState();
+    });
+
+    document.getElementById('sectionsContainer').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.classList.contains('sub-name-input')) {
+        e.target.closest('.main-section')?.querySelector('button[data-action="add-sub"]')?.click();
+      }
+    });
+
+    const cloudModal = document.getElementById('cloudModal');
+    const fbUrlInput = document.getElementById('fbUrlInput');
+    const roomCodeInput = document.getElementById('roomCodeInput');
+    document.getElementById('openCloudModalBtn').addEventListener('click', () => {
+      fbUrlInput.value = cloudCfg?.databaseURL || '';
+      roomCodeInput.value = cloudCfg?.roomCode || '';
+      cloudModal.classList.add('open');
+    });
+    document.getElementById('closeCloudModalBtn').addEventListener('click', () => cloudModal.classList.remove('open'));
+    cloudModal.addEventListener('click', (e) => {
+      if (e.target === cloudModal) cloudModal.classList.remove('open');
+    });
+    document.getElementById('saveCloudBtn').addEventListener('click', () => {
+      const databaseURL = fbUrlInput.value.trim();
+      const roomCode = roomCodeInput.value.trim();
+      if (!databaseURL || !roomCode) {
+        alert('Lütfen hem Firebase Database URL hem de Ortak Oda Kodu alanlarını doldurun.');
+        return;
+      }
+      cloudCfg = { databaseURL, roomCode };
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudCfg));
+      cloudModal.classList.remove('open');
+      initCloudSync();
+    });
+    document.getElementById('disconnectCloudBtn').addEventListener('click', () => {
+      cloudCfg = null;
+      localStorage.removeItem(CLOUD_CFG_KEY);
+      fbUrlInput.value = '';
+      roomCodeInput.value = '';
+      initCloudSync();
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kayip-kazanc-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (!Array.isArray(parsed.sections)) { alert('Geçersiz yedek dosyası.'); return; }
+          state.sections = parsed.sections;
+          if (parsed.operator) state.operator = parsed.operator;
+          render();
+          persistState();
+          cloudModal.classList.remove('open');
+          alert('Yedek başarıyla geri yüklendi.');
+        } catch {
+          alert('Dosya okunamadı. Geçerli bir .json yedek dosyası seçin.');
+        } finally { e.target.value = ''; }
+      };
+      reader.readAsText(file);
+    });
+
+    render();
+    initCloudSync();
+  </script>
+</body>
+</html>
